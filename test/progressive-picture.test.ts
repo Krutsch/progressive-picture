@@ -5,11 +5,13 @@ import { forceLoad, observe } from "../src/progressive-picture";
 class MockImage {
   static requests: string[] = [];
   static sizes: string[] = [];
+  static requestAttributes: Record<string, string>[] = [];
 
   currentSrc = "";
   onerror: ((event: Event) => unknown) | null = null;
   onload: ((event: Event) => unknown) | null = null;
   sizes = "";
+  attributes: Record<string, string> = {};
 
   set src(value: string) {
     this.load(value);
@@ -20,6 +22,7 @@ class MockImage {
   }
 
   setAttribute(name: string, value: string) {
+    this.attributes[name] = value;
     if (name === "sizes") {
       this.sizes = value;
     } else if (name === "srcset") {
@@ -32,6 +35,7 @@ class MockImage {
   private load(value: string) {
     MockImage.requests.push(value);
     MockImage.sizes.push(this.sizes);
+    MockImage.requestAttributes.push({ ...this.attributes });
     this.currentSrc = value.split(",", 1)[0].trim().split(/\s+/, 1)[0];
     setTimeout(() => {
       const handler = value.includes("fail") ? this.onerror : this.onload;
@@ -61,15 +65,41 @@ async function settlesWithin(promise: Promise<unknown>, timeoutMs = 100) {
 
 describe("forceLoad", () => {
   beforeEach(() => {
-    document.body.innerHTML = "";
+    document.body.replaceChildren();
     MockImage.requests = [];
     MockImage.sizes = [];
+    MockImage.requestAttributes = [];
     vi.stubGlobal("Image", MockImage);
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
   });
+
+  it.each(["img", "picture"])(
+    "preserves image request attributes when preloading an %s",
+    async (elementType) => {
+      document.body.innerHTML =
+        elementType === "picture"
+          ? '<picture><source srcset="/preview.webp" data-src="/photo.webp"><img src="/preview.jpg" crossorigin="use-credentials" referrerpolicy="no-referrer" fetchpriority="high"></picture>'
+          : '<img src="/preview.jpg" data-src="/photo.jpg" crossorigin="use-credentials" referrerpolicy="no-referrer" fetchpriority="high">';
+      const img = document.querySelector("img")!;
+      setCurrentSrc(
+        img,
+        elementType === "picture" ? "/preview.webp" : "/preview.jpg",
+      );
+
+      await forceLoad(document.querySelector(elementType)!);
+
+      expect(MockImage.requestAttributes).toEqual([
+        {
+          crossorigin: "use-credentials",
+          referrerpolicy: "no-referrer",
+          fetchpriority: "high",
+        },
+      ]);
+    },
+  );
 
   it("promotes the active source and preserves each high-resolution URL", async () => {
     document.body.innerHTML = `
@@ -96,8 +126,7 @@ describe("forceLoad", () => {
   });
 
   it("reloads a retained image when its source changes", async () => {
-    document.body.innerHTML =
-      '<img src="/preview.jpg" data-src="/first.jpg">';
+    document.body.innerHTML = '<img src="/preview.jpg" data-src="/first.jpg">';
     const image = document.querySelector("img")!;
 
     await forceLoad(image);
@@ -314,7 +343,7 @@ describe("forceLoad", () => {
 describe("observe", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
-    document.body.innerHTML = "";
+    document.body.replaceChildren();
   });
 
   it("observes existing pictures and returns a cleanup function", () => {

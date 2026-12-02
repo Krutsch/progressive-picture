@@ -20,7 +20,9 @@ stopObserving();
 
 ## Installation and usage via Script Tag
 
-```
+Serve the package's `dist/progressive-picture.js` from your own site, for example at `/assets/progressive-picture.js`:
+
+```html
 <script type="module">
   import { observe } from "https://unpkg.com/progressive-picture";
   observe();
@@ -35,7 +37,11 @@ picture > img {
   max-width: 100%;
   height: auto;
   filter: blur(0);
-  transition: filter 0.7s ease-in;
+}
+@media (prefers-reduced-motion: no-preference) {
+  picture > img {
+    transition: filter 0.7s ease-in;
+  }
 }
 picture > img[data-src] {
   filter: blur(3px);
@@ -81,8 +87,7 @@ picture {
     loading="lazy"
     width="500"
     height="750"
-    alt=""
-    data-alt="Eukalyptus"
+    alt="Eukalyptus"
   />
 </picture>
 ```
@@ -96,7 +101,21 @@ https://lazy-load-picture.netlify.app/masonry.html
 
 Set each `<source>` element's `srcset` and the `<img>` element's `src` to low-quality preview URLs. Put the matching high-quality URL or `srcset` in `data-src`. The library preloads the active high-quality source before replacing all preview attributes.
 
-Use `data-alt` to defer alternative text until the high-quality image has loaded. The library moves its value to `alt` during replacement.
+Provide meaningful `alt` text from the start for informative images, or `alt=""` for decorative images. The optional `data-alt` attribute replaces `alt` after a successful load; it should not be the only description of an informative preview.
+
+Use the progressive example above for below-the-fold images. For an above-the-fold image that may be the Largest Contentful Paint (LCP), put the final image URL directly in the HTML, omit `loading="lazy"`, and use `fetchpriority="high"` on the LCP image:
+
+```html
+<img
+  src="hero.webp"
+  width="1200"
+  height="800"
+  alt="Eukalyptus"
+  fetchpriority="high"
+/>
+```
+
+Reserve high priority for at most one or two critical images. The library preserves an image's `crossorigin`, `referrerpolicy`, and `fetchpriority` attributes on its preload requests.
 
 Call `forceLoad()` when an image must load without waiting for viewport intersection:
 

@@ -402,6 +402,15 @@ function preload(
     preloadedImage.onload = () => resolve(preloadedImage.currentSrc || false);
     preloadedImage.onerror = () => resolve(false);
 
+    for (const attribute of [
+      "crossorigin",
+      "referrerpolicy",
+      "fetchpriority",
+    ]) {
+      const value = img.getAttribute(attribute);
+      if (value !== null) preloadedImage.setAttribute(attribute, value);
+    }
+
     if (source instanceof HTMLSourceElement) {
       preloadedImage.sizes = (sizes ?? source.sizes) || img.sizes;
       preloadedImage.srcset = dataSrc;
